@@ -10,7 +10,7 @@ describe("VOLTERRA Frontend Components & Navigation", () => {
     render(<App />);
     expect(await screen.findByText(/Sign in to VOLTERRA/i)).toBeInTheDocument();
     expect(screen.getByText(/Every battery\./i)).toBeInTheDocument();
-    expect(screen.getByText(/Seeded Demo Accounts/i)).toBeInTheDocument();
+    expect(screen.getByText(/Available Demo Roles/i)).toBeInTheDocument();
   });
 
   it("renders ProgressRing with accurate rounded percentage and label", () => {

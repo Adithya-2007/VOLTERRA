@@ -1,22 +1,27 @@
-"""Idempotent realistic synthetic seed script for VOLTERRA.
+"""Idempotent, environment-controlled synthetic seed script for VOLTERRA.
 
-Run via: python -m app.services.seed
-NOTE: All data is synthetic for HackSmart 2.0 demonstration purposes.
+Security policy:
+- NEVER creates a privileged Admin account with a hardcoded password.
+- In production (APP_ENV=production), seeding is skipped unless SEED_DEMO_DATA=true.
+- Demo accounts (restricted Judge operator & Driver) require explicit passwords from
+  environment variables in production; in dev/test, local ephemeral passwords may be
+  supplied via env or generated at runtime and never hardcoded in source control.
+- All data is 100% synthetic for HackSmart 2.0 demonstration purposes.
 """
 
 from datetime import timedelta
+import os
 import random
+import secrets
 import uuid
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.db import SessionLocal, utcnow
 from app.core.security import hash_password
-from app.intelligence.eligibility import BatterySnapshot, EligibilityConfig, RequestSnapshot
 from app.intelligence.energy import compute_usable_capacity_kwh, estimate_journey_energy
-from app.intelligence.explainer import build_explanation
-from app.intelligence.optimizer import optimize_allocations
 from app.models.entities import (
     Allocation,
     AllocationExplanation,
@@ -33,32 +38,110 @@ from app.models.entities import (
 )
 
 
-def _ensure_judge_demo_user(db: Session, station_id=None) -> bool:
-    """Idempotently ensure limited judge/demo operator account exists."""
-    existing = db.scalar(select(User).where(User.email == "judge@volterra.ai"))
-    if existing is not None:
+def _resolve_password(env_name: str, *, allow_ephemeral: bool) -> str | None:
+    val = os.getenv(env_name)
+    if val and val.strip():
+        return val.strip()
+    if allow_ephemeral:
+        return secrets.token_urlsafe(18)
+    return None
+
+
+def _ensure_optional_demo_users(db: Session, station_id=None, *, is_prod: bool) -> list[str]:
+    """Create restricted Judge/Driver demo accounts ONLY when explicitly enabled."""
+    created: list[str] = []
+    enable_demo = os.getenv("ENABLE_DEMO_ACCOUNTS", "false").lower() == "true"
+    if not enable_demo:
+        return created
+
+    judge_email = os.getenv("DEMO_JUDGE_EMAIL", "judge@volterra.ai").lower().strip()
+    judge_pw = _resolve_password("DEMO_JUDGE_PASSWORD", allow_ephemeral=not is_prod)
+    if judge_pw and db.scalar(select(User).where(User.email == judge_email)) is None:
+        db.add(
+            User(
+                email=judge_email,
+                full_name="HackSmart Judge Demo",
+                password_hash=hash_password(judge_pw),
+                role="operator",  # Strictly restricted: no admin/audit/station creation
+                station_id=station_id,
+            )
+        )
+        created.append(judge_email)
+
+    drv_email = os.getenv("DEMO_DRIVER_EMAIL", "driver@volterra.ai").lower().strip()
+    drv_pw = _resolve_password("DEMO_DRIVER_PASSWORD", allow_ephemeral=not is_prod)
+    if drv_pw and db.scalar(select(User).where(User.email == drv_email)) is None:
+        user = User(
+            email=drv_email,
+            full_name="Rohan Verma",
+            password_hash=hash_password(drv_pw),
+            role="driver",
+        )
+        db.add(user)
+        db.flush()
+        existing_drv = db.scalar(select(Driver).where(Driver.driver_code == "DRV-001"))
+        if existing_drv and existing_drv.user_id is None:
+            existing_drv.user_id = user.id
+        created.append(drv_email)
+
+    if created:
+        db.commit()
+    return created
+
+
+def _ensure_env_admin(db: Session) -> bool:
+    """Create an Admin account ONLY when both ADMIN_SEED_EMAIL & ADMIN_SEED_PASSWORD are set."""
+    admin_email = (os.getenv("ADMIN_SEED_EMAIL") or "").lower().strip()
+    admin_pw = os.getenv("ADMIN_SEED_PASSWORD") or ""
+    if not admin_email or not admin_pw:
+        return False
+    if len(admin_pw) < 12:
+        raise ValueError("ADMIN_SEED_PASSWORD must be at least 12 characters.")
+    if db.scalar(select(User).where(User.email == admin_email)) is not None:
         return False
     db.add(
         User(
-            email="judge@volterra.ai",
-            full_name="HackSmart Judge Demo",
-            password_hash=hash_password("VolterraJudge!2026"),
-            role="operator",
-            station_id=station_id,
+            email=admin_email,
+            full_name="VOLTERRA Administrator",
+            password_hash=hash_password(admin_pw),
+            role="admin",
         )
     )
     db.commit()
     return True
 
 
-def seed_database(db: Session) -> dict:
+def seed_database(db: Session, *, force_demo: bool = False) -> dict:
+    app_env = os.getenv("APP_ENV", get_settings().APP_ENV).lower()
+    is_prod = app_env == "production"
+    seed_enabled = force_demo or os.getenv("SEED_DEMO_DATA", "false").lower() == "true"
+
+    if is_prod and not seed_enabled:
+        admin_created = _ensure_env_admin(db)
+        return {
+            "seeded": False,
+            "admin_created": admin_created,
+            "message": "Production demo seeding skipped (SEED_DEMO_DATA!=true).",
+        }
+
+    if not seed_enabled and not is_prod:
+        # In non-production CLI calls, still require explicit opt-in via SEED_DEMO_DATA=true
+        return {
+            "seeded": False,
+            "message": "Seeding skipped (set SEED_DEMO_DATA=true to populate synthetic demo data).",
+        }
+
     existing_stations = db.scalar(select(func.count(Station.id))) or 0
     if existing_stations > 0:
         first_station = db.scalar(select(Station).order_by(Station.code.asc()).limit(1))
-        judge_added = _ensure_judge_demo_user(db, first_station.id if first_station else None)
+        admin_created = _ensure_env_admin(db)
+        demo_created = _ensure_optional_demo_users(
+            db, first_station.id if first_station else None, is_prod=is_prod
+        )
         return {
             "seeded": False,
-            "judge_demo_added": judge_added,
+            "admin_created": admin_created,
+            "demo_users_created": demo_created,
             "message": "Database already contains seed data.",
         }
 
@@ -83,37 +166,11 @@ def seed_database(db: Session) -> dict:
         stations.append(s)
     db.flush()
 
-    # 2. Users (Admin, Operator, Driver demo accounts)
-    admin_user = User(
-        email="admin@volterra.ai",
-        full_name="Aarav Mehta",
-        password_hash=hash_password("VolterraAdmin!2026"),
-        role="admin",
-    )
-    op_user = User(
-        email="operator@volterra.ai",
-        full_name="Priya Nair",
-        password_hash=hash_password("VolterraOp!2026"),
-        role="operator",
-        station_id=stations[0].id,
-    )
-    drv_user = User(
-        email="driver@volterra.ai",
-        full_name="Rohan Verma",
-        password_hash=hash_password("VolterraDrv!2026"),
-        role="driver",
-    )
-    judge_user = User(
-        email="judge@volterra.ai",
-        full_name="HackSmart Judge Demo",
-        password_hash=hash_password("VolterraJudge!2026"),
-        role="operator",
-        station_id=stations[0].id,
-    )
-    db.add_all([admin_user, op_user, drv_user, judge_user])
-    db.flush()
+    # 2. Optional Admin (env-only) + Restricted Demo Users (explicitly opted in)
+    admin_created = _ensure_env_admin(db)
+    audit_actor = db.scalar(select(User).where(User.role == "admin").limit(1))
 
-    # 3. Batteries (60 batteries across 5 stations & 3 formats with deliberate edge cases)
+    # 3. Batteries (60 packs across 5 stations & 3 formats with deliberate edge cases)
     formats = [
         ("LFP-48V", "LFP", 2.4, 51.2),
         ("LFP-60V", "LFP", 3.2, 64.0),
@@ -134,7 +191,6 @@ def seed_database(db: Session) -> dict:
             fault_code = None
             telem_age_min = rng.randint(1, 14)
 
-            # Intentional realistic operational states / edge cases
             if b_idx in (7, 19, 33, 47):
                 status = "charging"
                 soc = round(rng.uniform(18, 52), 1)
@@ -186,7 +242,6 @@ def seed_database(db: Session) -> dict:
             db.flush()
             batteries.append(bat)
 
-            # Seed 6 historical telemetry snapshots per battery for smooth trend charts
             for h in range(5, -1, -1):
                 hist_time = last_t - timedelta(hours=h * 4)
                 hist_soc = round(max(10.0, min(100.0, soc + rng.uniform(-18, 12) * (h / 5))), 1)
@@ -208,30 +263,29 @@ def seed_database(db: Session) -> dict:
                 )
             b_idx += 1
 
-    # 4. Drivers & Vehicles (16 drivers)
+    # 4. Drivers & Vehicles (16 synthetic drivers)
     driver_specs = [
-        ("Rohan Verma", "+91-98101-44012", 0, "DL-1EV-4021", "Yulu Wynn Cargo", "2w_cargo", "LFP-48V", 0.032, 68.0, drv_user.id),
-        ("Karan Singh", "+91-98102-51209", 0, "DL-1EV-4832", "Ola S1 Pro Fleet", "2w_scooter", "LFP-60V", 0.038, 82.0, None),
-        ("Deepak Yadav", "+91-98103-67411", 0, "DL-1ER-2219", "Mahindra Treo Zor", "3w_cargo", "NMC-72V", 0.062, 70.0, None),
-        ("Ananya Sharma", "+91-98104-11984", 0, "DL-1EV-7745", "Ather 450X Commercial", "2w_scooter", "LFP-48V", 0.030, 75.0, None),
-        ("Vikram Patel", "+91-98105-88231", 1, "HR-26EV-1092", "Piaggio Ape E-Xtra", "3w_cargo", "NMC-72V", 0.065, 65.0, None),
-        ("Imran Khan", "+91-98106-30412", 1, "HR-26EV-5518", "Kinetic Green Safar", "3w_auto", "LFP-60V", 0.048, 66.0, None),
-        ("Sneha Kulkarni", "+91-98107-99021", 1, "HR-26EV-3381", "TVS iQube Fleet", "2w_scooter", "LFP-48V", 0.031, 74.0, None),
-        ("Arjun Joshi", "+91-98108-72615", 1, "HR-26EV-6420", "Euler HiLoad EV", "3w_cargo", "NMC-72V", 0.064, 72.0, None),
-        ("Neha Gupta", "+91-98109-44308", 2, "UP-16EV-1120", "Bounce Infinity E1", "2w_cargo", "LFP-48V", 0.033, 62.0, None),
-        ("Suresh Raina", "+91-98110-55823", 2, "UP-16EV-4490", "Bajaj RE E-Tec", "3w_auto", "LFP-60V", 0.047, 68.0, None),
-        ("Manoj Tiwari", "+91-98111-62109", 2, "UP-16EV-9021", "Mahindra Treo Auto", "3w_auto", "NMC-72V", 0.060, 74.0, None),
-        ("Pooja Reddy", "+91-98112-33918", 3, "DL-3EV-8123", "Ather Rizta Fleet", "2w_scooter", "LFP-48V", 0.030, 76.0, None),
-        ("Rahul Das", "+91-98113-29011", 3, "DL-3EV-5409", "Hero Vida V1 Pro", "2w_cargo", "LFP-60V", 0.037, 80.0, None),
-        ("Farhan Ali", "+91-98114-77801", 3, "DL-3ER-9922", "Altigreen neEV High Deck", "3w_cargo", "NMC-72V", 0.066, 68.0, None),
-        ("Kavita Rao", "+91-98115-41902", 4, "DL-8EV-2018", "Kinetic Zulu Cargo", "2w_cargo", "LFP-48V", 0.032, 70.0, None),
-        ("Siddharth Jain", "+91-98116-83144", 4, "DL-8EV-6617", "Montra Electric Super Auto", "3w_auto", "LFP-60V", 0.049, 64.0, None),
+        ("Rohan Verma", "+91-98101-00001", 0, "DL-1EV-4021", "Yulu Wynn Cargo", "2w_cargo", "LFP-48V", 0.032, 68.0),
+        ("Karan Singh", "+91-98102-00002", 0, "DL-1EV-4832", "Ola S1 Pro Fleet", "2w_scooter", "LFP-60V", 0.038, 82.0),
+        ("Deepak Yadav", "+91-98103-00003", 0, "DL-1ER-2219", "Mahindra Treo Zor", "3w_cargo", "NMC-72V", 0.062, 70.0),
+        ("Ananya Sharma", "+91-98104-00004", 0, "DL-1EV-7745", "Ather 450X Commercial", "2w_scooter", "LFP-48V", 0.030, 75.0),
+        ("Vikram Patel", "+91-98105-00005", 1, "HR-26EV-1092", "Piaggio Ape E-Xtra", "3w_cargo", "NMC-72V", 0.065, 65.0),
+        ("Imran Khan", "+91-98106-00006", 1, "HR-26EV-5518", "Kinetic Green Safar", "3w_auto", "LFP-60V", 0.048, 66.0),
+        ("Sneha Kulkarni", "+91-98107-00007", 1, "HR-26EV-3381", "TVS iQube Fleet", "2w_scooter", "LFP-48V", 0.031, 74.0),
+        ("Arjun Joshi", "+91-98108-00008", 1, "HR-26EV-6420", "Euler HiLoad EV", "3w_cargo", "NMC-72V", 0.064, 72.0),
+        ("Neha Gupta", "+91-98109-00009", 2, "UP-16EV-1120", "Bounce Infinity E1", "2w_cargo", "LFP-48V", 0.033, 62.0),
+        ("Suresh Raina", "+91-98110-00010", 2, "UP-16EV-4490", "Bajaj RE E-Tec", "3w_auto", "LFP-60V", 0.047, 68.0),
+        ("Manoj Tiwari", "+91-98111-00011", 2, "UP-16EV-9021", "Mahindra Treo Auto", "3w_auto", "NMC-72V", 0.060, 74.0),
+        ("Pooja Reddy", "+91-98112-00012", 3, "DL-3EV-8123", "Ather Rizta Fleet", "2w_scooter", "LFP-48V", 0.030, 76.0),
+        ("Rahul Das", "+91-98113-00013", 3, "DL-3EV-5409", "Hero Vida V1 Pro", "2w_cargo", "LFP-60V", 0.037, 80.0),
+        ("Farhan Ali", "+91-98114-00014", 3, "DL-3ER-9922", "Altigreen neEV High Deck", "3w_cargo", "NMC-72V", 0.066, 68.0),
+        ("Kavita Rao", "+91-98115-00015", 4, "DL-8EV-2018", "Kinetic Zulu Cargo", "2w_cargo", "LFP-48V", 0.032, 70.0),
+        ("Siddharth Jain", "+91-98116-00016", 4, "DL-8EV-6617", "Montra Electric Super Auto", "3w_auto", "LFP-60V", 0.049, 64.0),
     ]
     drivers = []
     vehicles = []
-    for idx, (fname, phone, st_idx, reg, model, vtype, fmt, cons, nrange, uid) in enumerate(driver_specs, start=1):
+    for idx, (fname, phone, st_idx, reg, model, vtype, fmt, cons, nrange) in enumerate(driver_specs, start=1):
         d = Driver(
-            user_id=uid,
             driver_code=f"DRV-{idx:03d}",
             full_name=fname,
             phone=phone,
@@ -295,7 +349,7 @@ def seed_database(db: Session) -> dict:
             )
         )
 
-    # 6. Historical completed allocations across last 7 days (real DB records for Analytics & History)
+    # 6. Historical completed allocations (last 6 days)
     hist_batch = uuid.uuid4()
     hist_count = 0
     for day_offset in range(6, 0, -1):
@@ -346,7 +400,7 @@ def seed_database(db: Session) -> dict:
                 required_energy_kwh=est.required_energy_kwh,
                 allocated_usable_kwh=round(usable, 3),
                 energy_surplus_kwh=surplus,
-                created_by_user_id=admin_user.id,
+                created_by_user_id=audit_actor.id if audit_actor else None,
                 created_at=req_time + timedelta(minutes=2),
                 confirmed_at=req_time + timedelta(minutes=4),
                 completed_at=req_time + timedelta(minutes=8),
@@ -385,7 +439,6 @@ def seed_database(db: Session) -> dict:
             )
             hist_count += 1
 
-    # 7. Model version registry (honest baseline documentation)
     db.add_all(
         [
             ModelVersion(
@@ -407,7 +460,6 @@ def seed_database(db: Session) -> dict:
         ]
     )
 
-    # 8. One completed sample simulation run
     db.add(
         SimulationRun(
             name="Evening Peak Surge (+40% Demand)",
@@ -423,13 +475,13 @@ def seed_database(db: Session) -> dict:
                 "random_seed": 42,
             },
             status="created",
-            created_by_user_id=admin_user.id,
+            created_by_user_id=audit_actor.id if audit_actor else None,
         )
     )
 
     db.add(
         AuditLog(
-            user_id=admin_user.id,
+            user_id=audit_actor.id if audit_actor else None,
             action="SYSTEM_SEEDED",
             entity_type="system",
             entity_id="initial",
@@ -445,8 +497,12 @@ def seed_database(db: Session) -> dict:
     )
     db.commit()
 
+    demo_created = _ensure_optional_demo_users(db, stations[0].id, is_prod=is_prod)
+
     return {
         "seeded": True,
+        "admin_created": admin_created,
+        "demo_users_created": demo_created,
         "stations": len(stations),
         "batteries": len(batteries),
         "drivers": len(drivers),
@@ -457,5 +513,4 @@ def seed_database(db: Session) -> dict:
 
 if __name__ == "__main__":
     with SessionLocal() as session:
-        result = seed_database(session)
-        print(result)
+        print(seed_database(session))

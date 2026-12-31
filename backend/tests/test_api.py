@@ -10,10 +10,11 @@ def test_health_endpoint(client):
 
 
 def test_auth_login_me_refresh_and_invalid_password(client):
+    import os
     bad = client.post("/api/v1/auth/login", json={"email": "admin@volterra.ai", "password": "wrong"})
     assert bad.status_code == 401
 
-    login = client.post("/api/v1/auth/login", json={"email": "admin@volterra.ai", "password": "VolterraAdmin!2026"})
+    login = client.post("/api/v1/auth/login", json={"email": os.environ["ADMIN_SEED_EMAIL"], "password": os.environ["ADMIN_SEED_PASSWORD"]})
     assert login.status_code == 200
     data = login.json()
     assert data["user"]["role"] == "admin"

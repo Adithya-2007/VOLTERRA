@@ -53,9 +53,10 @@
 ---
 
 ## 4. Demo Account Instructions (Synthetic Data Only)
-- **Judge Demo (Operator):** `judge@volterra.ai` / `VolterraJudge!2026` *(pre-filled on `/login`; cannot access admin audit logs or create/delete stations)*
-- **Driver Demo:** `driver@volterra.ai` / `VolterraDrv!2026`
-- **Admin (local dev only — not shown on login screen):** `admin@volterra.ai` / `VolterraAdmin!2026`
+No plaintext passwords are stored in public repository documentation. Set account passwords via environment variables (`ADMIN_SEED_PASSWORD`, `DEMO_JUDGE_PASSWORD`, `DEMO_DRIVER_PASSWORD`) with `ENABLE_DEMO_ACCOUNTS=true` and `SEED_DEMO_DATA=true`:
+- **Judge Demo (Operator, restricted):** `judge@volterra.ai` *(cannot access admin audit logs or create/delete stations)*
+- **Driver Demo:** `driver@volterra.ai` *(scoped strictly to own profile & requests)*
+- **Admin:** Optional via `ADMIN_SEED_EMAIL` + `ADMIN_SEED_PASSWORD` only; never seeded with a hardcoded password.
 
 ---
 

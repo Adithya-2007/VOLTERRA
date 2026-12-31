@@ -59,15 +59,22 @@ docker compose up --build
 
 ---
 
-## Seeded Demo Accounts (Development Only)
+## Demo & Local Seed Accounts (No Hardcoded Production Passwords)
 
 All data is **synthetic** (5 Delhi NCR swap hubs, 60 batteries with deliberate edge cases, 16 drivers, 12 pending swap requests, historical completed allocations & telemetry). No live Battery Smart API integration is claimed.
 
-| Role | Email | Password | Permissions |
+Passwords are **never hardcoded in source control or public docs**. Configure them via `.env` (see `.env.example`):
+
+| Role | Email Env / Default | Password Env Variable | Permissions |
 |---|---|---|---|
-| **Admin** | `admin@volterra.ai` | `VolterraAdmin!2026` | Full access: stations, batteries, optimize, simulations, audit logs |
-| **Operator** | `operator@volterra.ai` | `VolterraOp!2026` | Batteries, telemetry, optimize, confirm/complete/cancel, simulations |
-| **Driver** | `driver@volterra.ai` | `VolterraDrv!2026` | Own profile, own vehicles, own journey requests & allocation history |
+| **Admin** *(optional, never seeded by default)* | `ADMIN_SEED_EMAIL` | `ADMIN_SEED_PASSWORD` (`>=12` chars) | Full access: stations, batteries, optimize, simulations, audit logs |
+| **Judge Demo (Operator)** *(restricted)* | `DEMO_JUDGE_EMAIL` (`judge@volterra.ai`) | `DEMO_JUDGE_PASSWORD` *(requires `ENABLE_DEMO_ACCOUNTS=true`)* | Batteries, telemetry, optimize, confirm/complete/cancel, simulations — **no** admin/audit/station creation |
+| **Driver Demo** | `DEMO_DRIVER_EMAIL` (`driver@volterra.ai`) | `DEMO_DRIVER_PASSWORD` *(requires `ENABLE_DEMO_ACCOUNTS=true`)* | Own profile, own vehicles, own journey requests & allocation history |
+
+Run seeding explicitly when desired:
+```bash
+SEED_DEMO_DATA=true ENABLE_DEMO_ACCOUNTS=true python -m app.services.seed
+```
 
 ---
 

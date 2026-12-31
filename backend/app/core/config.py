@@ -1,7 +1,7 @@
 """Application settings loaded from environment variables."""
 
 from functools import lru_cache
-from typing import List
+from typing import List, Optional
 
 from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -47,7 +47,16 @@ class Settings(BaseSettings):
 
     # Rate limiting (requests per minute for auth routes)
     AUTH_RATE_LIMIT_PER_MIN: int = 60
-    SEED_DEMO_DATA: bool = True
+
+    # Explicit seed & demo account controls (never hardcoded in production)
+    SEED_DEMO_DATA: bool = False
+    ENABLE_DEMO_ACCOUNTS: bool = False
+    ADMIN_SEED_EMAIL: Optional[str] = None
+    ADMIN_SEED_PASSWORD: Optional[str] = None
+    DEMO_JUDGE_EMAIL: str = "judge@volterra.ai"
+    DEMO_JUDGE_PASSWORD: Optional[str] = None
+    DEMO_DRIVER_EMAIL: str = "driver@volterra.ai"
+    DEMO_DRIVER_PASSWORD: Optional[str] = None
 
     @property
     def normalized_database_url(self) -> str:
@@ -56,6 +65,10 @@ class Settings(BaseSettings):
     @property
     def is_postgres(self) -> bool:
         return self.normalized_database_url.startswith("postgresql")
+
+    @property
+    def is_production(self) -> bool:
+        return self.APP_ENV.lower() == "production"
 
     @property
     def cors_origins_list(self) -> List[str]:
@@ -70,7 +83,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_guardrails(self) -> "Settings":
-        if self.APP_ENV.lower() == "production":
+        if self.is_production:
             if self.SECRET_KEY == _DEV_DEFAULT_SECRET or len(self.SECRET_KEY) < 32:
                 raise ValueError(
                     "In production (APP_ENV=production), SECRET_KEY must be a unique secret >= 32 chars."
@@ -78,6 +91,18 @@ class Settings(BaseSettings):
             if self.normalized_database_url.startswith("sqlite"):
                 raise ValueError(
                     "SQLite is disallowed when APP_ENV=production. Provide a PostgreSQL DATABASE_URL."
+                )
+            if "*" in self.cors_origins_list:
+                raise ValueError(
+                    "Wildcard '*' in CORS_ORIGINS is disallowed in production. Specify explicit origins."
+                )
+            if self.ENABLE_DEMO_ACCOUNTS and (not self.DEMO_JUDGE_PASSWORD or len(self.DEMO_JUDGE_PASSWORD) < 12):
+                raise ValueError(
+                    "ENABLE_DEMO_ACCOUNTS=true in production requires DEMO_JUDGE_PASSWORD (>= 12 chars)."
+                )
+            if self.ADMIN_SEED_PASSWORD and len(self.ADMIN_SEED_PASSWORD) < 12:
+                raise ValueError(
+                    "ADMIN_SEED_PASSWORD must be at least 12 characters in production."
                 )
         return self
 

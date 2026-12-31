@@ -19,9 +19,19 @@ services:
       - key: DATABASE_URL
         sync: false # Provide Neon / Render PostgreSQL 16 connection string
       - key: CORS_ORIGINS
-        sync: false # Set to your deployed Vercel URL, e.g. https://volterra.vercel.app
+        sync: false # Explicit frontend URL(s), e.g. https://volterra.vercel.app (no wildcards)
       - key: SEED_DEMO_DATA
-        value: "true"
+        value: "false" # Set to "true" ONLY to populate synthetic demo data on initial setup
+      - key: ENABLE_DEMO_ACCOUNTS
+        value: "false" # Set to "true" ONLY with DEMO_JUDGE_PASSWORD set privately in Render
+      - key: DEMO_JUDGE_EMAIL
+        value: judge@volterra.ai
+      - key: DEMO_JUDGE_PASSWORD
+        sync: false # >= 12 chars if ENABLE_DEMO_ACCOUNTS=true
+      - key: ADMIN_SEED_EMAIL
+        sync: false # Optional; never hardcoded
+      - key: ADMIN_SEED_PASSWORD
+        sync: false # Optional (>= 12 chars); never hardcoded
       - key: DEFAULT_RESERVE_PCT
         value: "20.0"
       - key: MIN_BATTERY_SOH_PCT

@@ -2,15 +2,23 @@
 
 import os
 import tempfile
-import uuid
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
+# Configure explicit test-only env vars (never hardcoded production credentials)
 os.environ["APP_ENV"] = "test"
-os.environ["SECRET_KEY"] = "test-secret-key-for-volterra-pytest-suite-12345"
+os.environ["SECRET_KEY"] = "test-only-ephemeral-secret-key-for-pytest-suite-12345"
+os.environ["SEED_DEMO_DATA"] = "true"
+os.environ["ENABLE_DEMO_ACCOUNTS"] = "true"
+os.environ["ADMIN_SEED_EMAIL"] = "admin@volterra.ai"
+os.environ["ADMIN_SEED_PASSWORD"] = "TestAdminPass!99"
+os.environ["DEMO_JUDGE_EMAIL"] = "judge@volterra.ai"
+os.environ["DEMO_JUDGE_PASSWORD"] = "TestJudgePass!99"
+os.environ["DEMO_DRIVER_EMAIL"] = "driver@volterra.ai"
+os.environ["DEMO_DRIVER_PASSWORD"] = "TestDriverPass!99"
 
 from app.core.db import Base, get_db  # noqa: E402
 from app.core.rate_limit import reset_rate_limits  # noqa: E402
@@ -68,17 +76,17 @@ def login_token(client: TestClient, email: str, password: str) -> str:
 
 @pytest.fixture()
 def admin_headers(client):
-    token = login_token(client, "admin@volterra.ai", "VolterraAdmin!2026")
+    token = login_token(client, os.environ["ADMIN_SEED_EMAIL"], os.environ["ADMIN_SEED_PASSWORD"])
     return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture()
 def operator_headers(client):
-    token = login_token(client, "operator@volterra.ai", "VolterraOp!2026")
+    token = login_token(client, os.environ["DEMO_JUDGE_EMAIL"], os.environ["DEMO_JUDGE_PASSWORD"])
     return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.fixture()
 def driver_headers(client):
-    token = login_token(client, "driver@volterra.ai", "VolterraDrv!2026")
+    token = login_token(client, os.environ["DEMO_DRIVER_EMAIL"], os.environ["DEMO_DRIVER_PASSWORD"])
     return {"Authorization": f"Bearer {token}"}

@@ -6,18 +6,17 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Button, Input, Select } from "@/components/ui/primitives";
 import { ApiError } from "@/lib/api";
 
-const DEMO_ACCOUNTS = [
-  { role: "Judge Demo (Operator)", email: "judge@volterra.ai", pass: "VolterraJudge!2026", desc: "Explore dashboard, optimizer, telemetry & simulations (synthetic data)" },
-  { role: "Station Operator", email: "operator@volterra.ai", pass: "VolterraOp!2026", desc: "Connaught Hub dispatch & battery operations" },
-  { role: "Driver", email: "driver@volterra.ai", pass: "VolterraDrv!2026", desc: "Driver profile, vehicle compatibility & swap requests" },
+const ROLE_INFO = [
+  { role: "Judge Demo (Operator)", email: "judge@volterra.ai", desc: "Explore dashboard, optimizer, telemetry & simulations (synthetic data only)" },
+  { role: "Driver Demo", email: "driver@volterra.ai", desc: "Scoped view for driver profile, vehicle compatibility & swap requests" },
 ];
 
 export function LoginPage() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("judge@volterra.ai");
-  const [password, setPassword] = useState("VolterraJudge!2026");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [role, setRole] = useState<"driver" | "operator">("driver");
@@ -205,17 +204,14 @@ export function LoginPage() {
           {mode === "login" && (
             <div className="space-y-2 pt-2 border-t border-slate-400/[0.10]">
               <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#64748B]">
-                Seeded Demo Accounts
+                Available Demo Roles (Passwords Provided Separately)
               </p>
               <div className="space-y-1.5">
-                {DEMO_ACCOUNTS.map((acc) => (
+                {ROLE_INFO.map((acc) => (
                   <button
                     key={acc.email}
                     type="button"
-                    onClick={() => {
-                      setEmail(acc.email);
-                      setPassword(acc.pass);
-                    }}
+                    onClick={() => setEmail(acc.email)}
                     className="w-full px-3 py-2 rounded-md bg-[#101620] border border-slate-400/[0.12] hover:border-cyan-400/40 text-left flex items-center justify-between transition-colors cursor-pointer"
                   >
                     <div>
@@ -223,7 +219,7 @@ export function LoginPage() {
                       <span className="text-[11.5px] text-[#64748B] ml-2 font-mono">{acc.email}</span>
                       <p className="text-[11px] text-[#64748B]">{acc.desc}</p>
                     </div>
-                    <span className="text-[11px] text-cyan-400 font-medium">Fill</span>
+                    <span className="text-[11px] text-cyan-400 font-medium">Use email</span>
                   </button>
                 ))}
               </div>
