@@ -6,7 +6,7 @@
 
 | Integration | Status | Exact Findings | Required Manual Action |
 |---|---|---|---|
-| **GitHub** | **CONNECTED & SYNCED** | `gh` authenticated as `Adithya-2007` (`repo, read:org, gist, workflow`); `viewerPermission: ADMIN`; public repo `Adithya-2007/VOLTERRA`; `main` tracks `origin/main` (synced before Phase 2 hardening commit). | None — push access verified. |
+| **GitHub** | **CONNECTED & SYNCED** | `gh` authenticated as `Adithya-2007` (`repo, read:org, gist, workflow`); `viewerPermission: ADMIN`; public repo `Adithya-2007/VOLTERRA`; `main` == `origin/main` (`d1cd602` prior to report update). | None — push access verified. |
 | **Vercel** | **PARTIALLY CONNECTED** | MCP authenticated as `adithyarajkumar2007-7412` (Hobby plan, team `team_20vv1S8m73SwBr8K4Lw1Lyvh`). `list_projects` = `0`; `list_integration_configurations` = `0`; `git_namespaces(provider="github")` = `[]`. `vercel` CLI missing locally. | Add GitHub Login Connection at https://vercel.com/account/login-connections so `Adithya-2007/VOLTERRA` can be imported & auto-deployed. |
 | **Render** | **NOT CONNECTED** | `render` CLI missing; no Render plugin/MCP/API token connected. Blueprint `render.yaml` is ready. | Sign in at https://render.com → **New → Blueprint** → select `Adithya-2007/VOLTERRA`. |
 | **Neon (PostgreSQL 16)** | **NOT CONNECTED** | `neonctl`/`neon`/`psql`/`docker` all missing; no Neon/Supabase integration installed on Vercel. Offline PostgreSQL 16 DDL compiled & verified (`docs/postgresql_schema.sql`). | Provision free Neon Postgres at https://vercel.com/marketplace/neon or https://neon.tech and copy `DATABASE_URL`. |

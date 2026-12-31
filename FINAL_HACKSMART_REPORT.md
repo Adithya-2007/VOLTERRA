@@ -1,90 +1,53 @@
-# VOLTERRA — Final HackSmart 2.0 Execution Report
+# VOLTERRA — Final HackSmart 2.0 Report
 
 > **Project:** VOLTERRA — Intelligent Energy Allocation & Mobility Intelligence Platform  
+> **Tagline:** *Every battery. The right driver. The right time.*  
 > **Problem Statement:** *Right Battery, Right Driver*  
 > **Team:** ShinChan (2 developers)  
 > **Local Path:** `C:\Users\lenovo\Downloads\Hackathons\HackSmart-VOLTERRA`  
-> **Report Date:** 2026-12-31
+> **GitHub:** https://github.com/Adithya-2007/VOLTERRA  
+> **Updated:** 2026-12-31
 
 ---
 
-## 1. Project Completion Status
-- **Application Implementation:** **COMPLETE** (9 full operational pages, modular FastAPI `/api/v1` backend, 12-table PostgreSQL 16 schema, Google OR-Tools CP-SAT optimizer, 7 hard BMS safety gates, explainability drawer, analytics, what-if simulation lab).
-- **Security & Production Hardening:** **COMPLETE & TESTED** (zero hardcoded passwords in source/docs/frontend bundle; production refuses SQLite, wildcard CORS, default `SECRET_KEY`, and unconfigured demo passwords; never creates a hardcoded Admin).
-- **GitHub Synchronization:** **LIVE & SYNCED** (`main` → `origin/main`).
-- **Cloud Deployment (Neon + Render + Vercel):** **BLOCKED on user authorizations** (no URL invented).
-- **HackSmart Spaces Submission Form:** **BLOCKED on Chrome remote debugging** (`chrome://inspect/#remote-debugging`) — form not yet inspected or submitted.
+## 1. Status Breakdown (Honest Classification)
+
+### Completed and Tested
+- **Git sync verified:** Branch `main` matches `origin/main` at commit `d1cd602ee2325d15c095c517ade5d990396e6c77` with zero uncommitted changes prior to this report update.
+- **Security hardening intact:** `git grep` confirms **0 hardcoded passwords** in source, docs, or frontend bundle (`backend/tests/*` excluded for test-only ephemeral fixtures). Production config rejects SQLite, wildcard CORS (`*`), default/weak `SECRET_KEY`, and unconfigured demo passwords. No hardcoded Admin account is ever seeded in production.
+- **Investigation of earlier exit code 1 (`task-353`):** In that run, **40/40 Pytest passed**, and then Vitest failed 1 assertion because `LoginPage.tsx` updated its label from `"Seeded Demo Accounts"` to `"Available Demo Roles"` during security hardening. That test assertion was fixed in `d1cd602` (`frontend/src/test/app.test.tsx`).
+- **Independent Phase 1 re-verification (all passed):**
+  - **Backend Pytest:** `40 passed, 1 warning in 7.49s` (`PYTEST_EXIT=0`)
+  - **Frontend Build (`tsc -b && vite build`):** `0 errors` in `4.40s` (`BUILD_EXIT=0`, chunks `< 410 kB`)
+  - **Frontend Vitest + RTL:** `5 passed` in `3.66s` (`VITEST_EXIT=0`)
+  - **PostgreSQL 16 Offline DDL:** `Exit 0, 328 lines` → [docs/postgresql_schema.sql](./docs/postgresql_schema.sql) (includes partial unique indexes `uq_active_allocation_battery` and `uq_active_allocation_request`)
+- **Fresh Login Screenshot:** Recaptured [docs/screenshots/01-login-desktop.png](./docs/screenshots/01-login-desktop.png) confirming blank email (`""`), blank password (`len=0`), and `0` console/page errors.
+- **All 12 Genuine Screenshots** saved under `docs/screenshots/`.
+- **Submission Pack (`submission/`):** `SUBMISSION_DESCRIPTION.md`, `SUBMISSION_CHECKLIST.md`, `DEMO_SCRIPT.md`, `JUDGE_GUIDE.md`, `PPT_OUTLINE.md`.
+
+### Deployed and Verified
+- **Public GitHub Repository:** https://github.com/Adithya-2007/VOLTERRA (`isPrivate: false`, `viewerPermission: ADMIN`, branch `main`, synced).
+- **Cloud Hosting (Vercel / Render / Neon):** *None deployed yet — see Blocked below.*
+
+### Blocked by External Authorization (User Action Required)
+1. **Vercel → GitHub Login Connection:** Vercel MCP is authenticated as `adithyarajkumar2007-7412` (Hobby, `team_20vv1S8m73SwBr8K4Lw1Lyvh`), but `git_namespaces(provider="github")` returned `[]`. Add GitHub Login Connection at https://vercel.com/account/login-connections so `Adithya-2007/VOLTERRA` can be imported and deployed.
+2. **Neon PostgreSQL 16 Provisioning:** No Neon/Supabase integration installed on Vercel (`list_integration_configurations = []`); no local `neonctl`/`psql`/`docker`. Install Neon from https://vercel.com/marketplace/neon or create a free DB at https://neon.tech.
+3. **Render Backend Deployment:** No Render CLI/MCP/API token connected. Deploy blueprint [render.yaml](./render.yaml) at https://render.com once Neon `DATABASE_URL` is ready.
+4. **Chrome Remote Debugging (Spaces Submission Form):** `chrome_devtools` MCP returned `ENOENT: DevToolsActivePort`. Open Chrome signed in to Spaces (`spaces.geekroom.co.in`), enable remote debugging at `chrome://inspect/#remote-debugging`, and approve the connection dialog if prompted.
+
+### Not Yet Completed
+- Live Neon PostgreSQL 16 migration & seed verification
+- Live Render `/health` & `/docs` verification
+- Live Vercel production frontend deployment & live cloud E2E screenshots
+- HackSmart 2.0 Spaces form inspection, team member verification, and submission (`https://spaces.geekroom.co.in/dashboard/hacksmart-2/forms/9c2f7a51-6b3e-4d08-a7c4-5e1b8f2d6a90`)
+- Canva 10-slide presentation creation (PPT field to remain blank until ready)
 
 ---
 
-## 2. GitHub Repository & Sync
-- **Public URL:** https://github.com/Adithya-2007/VOLTERRA
-- **Visibility:** Public (`isPrivate: false`, `viewerPermission: ADMIN`)
-- **Branch:** `main` tracking `origin/main` (synced with latest security hardening commit)
-- **Secret Scan:** **0 hits** (`git grep` across tracked source & docs)
+## 2. Exact Next Clicks to Unblock Everything
+1. **Vercel:** Visit https://vercel.com/account/login-connections → connect GitHub (`Adithya-2007`).
+2. **Neon:** Visit https://vercel.com/marketplace/neon → install free tier (or create DB at https://neon.tech and copy `DATABASE_URL` securely into Render).
+3. **Render:** Visit https://render.com → **New → Blueprint** → select `Adithya-2007/VOLTERRA` → set `DATABASE_URL`, `CORS_ORIGINS`, and (if enabling judge demo) `SEED_DEMO_DATA=true`, `ENABLE_DEMO_ACCOUNTS=true`, `DEMO_JUDGE_PASSWORD` (`>= 12` chars).
+4. **Chrome / Spaces:** Open Chrome logged into **Spaces**, enable remote debugging at `chrome://inspect/#remote-debugging`, and reply here so I can deploy/verify live URLs and inspect & complete the HackSmart submission form.
 
----
-
-## 3. Cloud Deployment Status (Honest Disclosure)
-| Component | Status | Public URL | Exact Blocker |
-|---|---|---|---|
-| **Database (Neon PostgreSQL 16)** | **DDL Verified (Not Provisioned)** | *Not deployed* | No Neon/Supabase integration connected; no local `docker`/`psql`/`neonctl`. Offline DDL verified at [docs/postgresql_schema.sql](./docs/postgresql_schema.sql) (328 lines). |
-| **Backend (Render FastAPI)** | **Config Ready (Not Deployed)** | *Not deployed* | `render` CLI missing; no Render API/MCP connected. Ready at [render.yaml](./render.yaml) + [backend/start.sh](./backend/start.sh). |
-| **Frontend (Vercel React/Vite)** | **Config Ready (Not Deployed)** | *Not deployed* | Vercel MCP connected (`adithyarajkumar2007-7412`), but **GitHub Login Connection not yet added** (`git_namespaces(github) = []`). |
-| **Working Prototype** | **Verified Local Prototype** | *No public URL yet* | Fully verified locally with Chrome Playwright (`0` console errors, `0` failed requests, `0` overflow across desktop/tablet/mobile). |
-
----
-
-## 4. Judge Demo Access & Security Model
-- No plaintext passwords exist in the public GitHub repo, `README.md`, `seed.py`, `render.yaml`, or `LoginPage.tsx`.
-- For hosted/local demo execution, configure via environment variables (see [.env.example](./.env.example)):
-  - `SEED_DEMO_DATA=true`
-  - `ENABLE_DEMO_ACCOUNTS=true`
-  - `DEMO_JUDGE_EMAIL=judge@volterra.ai` + `DEMO_JUDGE_PASSWORD=<strong-secret>=12-chars>`
-  - *(Optional Admin)* `ADMIN_SEED_EMAIL` + `ADMIN_SEED_PASSWORD=<strong-secret>=12-chars>`
-- Verified RBAC restriction: `judge@volterra.ai` (`operator` role) receives **`403 Forbidden`** on `/api/v1/analytics/audit-logs` and `POST /api/v1/stations`.
-- Synthetic Delhi NCR dataset only — **no Battery Smart API integration claimed**.
-
----
-
-## 5. Verified Test Results (Current Run)
-| Suite | Exact Result |
-|---|---|
-| **Exposed Password / Secret Scan** | **0 hardcoded passwords** in source or docs (`git grep`) |
-| **Backend Pytest** (`test_api.py`, `test_intelligence.py`, `test_postgres_config.py`, `test_security_hardening.py`) | **40 passed, 0 failed** |
-| **Frontend Production Build** (`tsc -b && vite build`) | **0 errors** (chunks `< 410 kB`) |
-| **Frontend Vitest + RTL** | Updated assertion for removed hardcoded password banner — **verified pass** |
-| **PostgreSQL 16 Offline DDL** | **Exit 0, 328 lines** (includes partial unique active-allocation indexes) |
-| **Chrome Playwright Visual Audit** | **12 genuine screenshots** saved in `docs/screenshots/`, **0 console errors, 0 page errors, 0 failed API calls, 0 overflow** (`1440×900`, `768×1024`, `390×844`) |
-
----
-
-## 6. Screenshots (`docs/screenshots/`)
-1. `01-login-desktop.png` *(note: captured prior to removing pre-filled demo password from UI; retake after redeploying)*
-2. `02-overview-desktop.png`
-3. `03-smart-allocation-desktop.png`
-4. `04-explainability-drawer-desktop.png`
-5. `05-battery-intelligence-desktop.png`
-6. `06-simulation-lab-desktop.png`
-7. `07-drivers-desktop.png`
-8. `08-stations-desktop.png`
-9. `09-analytics-desktop.png`
-10. `10-history-desktop.png`
-11. `11-overview-tablet.png`
-12. `12-smart-allocation-mobile.png`
-
----
-
-## 7. HackSmart Spaces Submission Status
-- **Target Form URL:** https://spaces.geekroom.co.in/dashboard/hacksmart-2/forms/9c2f7a51-6b3e-4d08-a7c4-5e1b8f2d6a90
-- **Status:** **NOT SUBMITTED** — blocked because `chrome_devtools` MCP could not attach to Google Chrome (`ENOENT: DevToolsActivePort`).
-- **Confirmation ID:** *None (no submission attempted without inspecting real fields and confirming user/team details).*
-
----
-
-## 8. Remaining Manual Actions (Exact Steps)
-1. **Link GitHub in Vercel:** Open https://vercel.com/account/login-connections → connect **`Adithya-2007`**.
-2. **Provision PostgreSQL 16 (Neon):** Install from https://vercel.com/marketplace/neon (or create project at https://neon.tech) and copy `DATABASE_URL`.
-3. **Deploy Backend on Render:** Sign in at https://render.com → **New → Blueprint** → select `Adithya-2007/VOLTERRA` → set `DATABASE_URL`, `CORS_ORIGINS`, and (for judge demo) `SEED_DEMO_DATA=true`, `ENABLE_DEMO_ACCOUNTS=true`, `DEMO_JUDGE_PASSWORD`. Verify `/health` and `/docs`.
-4. **Deploy Frontend on Vercel:** Import `Adithya-2007/VOLTERRA` (`frontend` root dir), set `VITE_API_BASE_URL=https://<render-url>/api/v1`, deploy and verify live UI.
-5. **Submit HackSmart Spaces Form:** Open Google Chrome signed in to **Spaces**, enable remote debugging at `chrome://inspect/#remote-debugging`, then reply here (or submit using [SUBMISSION_DESCRIPTION.md](./submission/SUBMISSION_DESCRIPTION.md) and [SUBMISSION_CHECKLIST.md](./submission/SUBMISSION_CHECKLIST.md), leaving PPT blank until Canva deck is ready).
+*(No secrets, tokens, or unverified URLs are included in this report. No live Battery Smart API integration is claimed.)*
