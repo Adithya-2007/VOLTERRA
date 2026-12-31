@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: volterra-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: sh start.sh
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_NAME
+        value: VOLTERRA
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Provide Neon / Render PostgreSQL 16 connection string
+      - key: CORS_ORIGINS
+        sync: false # Set to your deployed Vercel URL, e.g. https://volterra.vercel.app
+      - key: SEED_DEMO_DATA
+        value: "true"
+      - key: DEFAULT_RESERVE_PCT
+        value: "20.0"
+      - key: MIN_BATTERY_SOH_PCT
+        value: "70.0"
+      - key: MIN_BATTERY_TEMP_C
+        value: "5.0"
+      - key: MAX_BATTERY_TEMP_C
+        value: "45.0"
+      - key: MAX_TELEMETRY_AGE_SECONDS
+        value: "1800"
+      - key: OPTIMIZER_TIME_LIMIT_SECONDS
+        value: "5.0"
