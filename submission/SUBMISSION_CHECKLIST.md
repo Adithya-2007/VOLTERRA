@@ -10,7 +10,7 @@
 | **Team Size** | 2 developers |
 | **Team Member Names & Emails** | *[Pending user entry before portal submission]* |
 | **Project Description** | Complete → [SUBMISSION_DESCRIPTION.md](./SUBMISSION_DESCRIPTION.md) |
-| **Public GitHub Repository URL** | *[Pending GitHub CLI auth & push — repo name: `VOLTERRA`]* |
+| **Public GitHub Repository URL** | **LIVE & PUBLIC:** https://github.com/Adithya-2007/VOLTERRA |
 | **Live Demo URL (Frontend)** | *[Pending Vercel deployment]* |
 | **Backend API URL** | *[Pending Render deployment]* |
 | **Database Deployment** | *[Pending Neon / Render PostgreSQL 16 provisioning — schema & DDL verified]* |
@@ -26,6 +26,6 @@
 - [x] Limited Judge Demo account added (`judge@volterra.ai`, `operator` role, synthetic data only)
 - [x] PostgreSQL 16 DDL, pooling, row locks, and production fail-fast checks verified
 - [x] All backend & frontend tests passing (exact counts in `FINAL_REPORT.md`)
-- [ ] Push `main` branch to public GitHub repo `VOLTERRA`
+- [x] Push `main` branch to public GitHub repo `VOLTERRA` (https://github.com/Adithya-2007/VOLTERRA)
 - [ ] Deploy PostgreSQL 16 + Render backend + Vercel frontend and verify live URLs
 - [ ] Upload PPT to Canva & link in hackathon portal

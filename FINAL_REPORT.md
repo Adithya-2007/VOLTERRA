@@ -45,7 +45,7 @@
 | Item | Status | URL / Notes |
 |---|---|---|
 | **Local Git Repository** | Ready & committed (`main`) | `C:\Users\lenovo\Downloads\Hackathons\HackSmart-VOLTERRA` |
-| **Public GitHub Repository** | **Blocked — requires user sign-in** | `gh` CLI not installed; no GitHub plugin/token connected. No push attempted. |
+| **Public GitHub Repository** | **LIVE & PUBLIC** | https://github.com/Adithya-2007/VOLTERRA |
 | **Live Frontend (Vercel)** | **Config ready — requires user sign-in** | `frontend/vercel.json` verified (SPA rewrites + security headers). Not yet deployed publicly. |
 | **Live Backend (Render)** | **Config ready — requires user sign-in** | `render.yaml` + `backend/start.sh` ready (`healthCheckPath: /health`). Not yet deployed publicly. |
 | **Managed PostgreSQL 16 (Neon/Render)** | **DDL verified — requires provisioning** | `docs/postgresql_schema.sql` compiled cleanly; `DATABASE_URL` auto-normalizes `postgres://` → `postgresql+psycopg://`; SQLite blocked in `APP_ENV=production`. |
